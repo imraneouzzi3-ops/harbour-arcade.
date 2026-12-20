@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Memory Flip</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#10243a;--card:#17344f;--ink:#eef6ff;--soft:#8fb0cc;--line:#2a4d6e;--acc:#38bdf8;--red:#f87171;--grn:#4ade80}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,Segoe UI,sans-serif;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:460px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px 24px}
+h1{margin:6px 0 2px;font-size:28px;text-align:center;user-select:none;-webkit-user-select:none;cursor:default}
+.st{display:flex;justify-content:space-between;color:var(--soft);margin:8px 2px 12px;font-weight:600}
+#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.c{aspect-ratio:1;border:0;border-radius:14px;background:var(--card);color:var(--ink);font-size:clamp(28px,10vw,46px);cursor:pointer;border:2px solid var(--line);touch-action:manipulation;display:flex;align-items:center;justify-content:center}
+.c.up{background:#1e4a6e;border-color:var(--acc)}
+.c.ok{background:#1d5a3b;border-color:var(--grn)}
+.c.dn{font-size:0}
+.c.dn:after{content:"?";font-size:clamp(22px,8vw,34px);color:var(--soft)}
+button{font:inherit}
+.b{border:0;border-radius:12px;background:var(--acc);color:#04202f;font-weight:700;padding:12px 16px;cursor:pointer}
+.b.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.b.r{background:var(--red);color:#2a0606}
+.b.s{padding:7px 11px;font-size:14px;border-radius:9px}
+#again{display:block;margin:16px auto 0}
+.ov{position:fixed;inset:0;background:rgba(3,10,20,.75);display:flex;align-items:center;justify-content:center;padding:16px;z-index:9}
+.ov[hidden],#panel[hidden],#game[hidden]{display:none}
+.sheet{width:100%;max-width:360px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.sheet h2{margin:0;font-size:20px}
+input,textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+textarea{min-height:84px;resize:vertical}
+.err{color:var(--red);min-height:20px;font-size:14px;margin:0}
+.sec{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px;display:flex;flex-direction:column;gap:10px}
+.sec h3{margin:0;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--soft)}
+.row{display:flex;align-items:center;gap:8px}
+.grow{flex:1;min-width:0}
+.item{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.item:first-of-type{border-top:0}
+.nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sub{font-size:12px;color:var(--soft)}
+.dot{width:10px;height:10px;border-radius:50%;background:#4b5f73;flex:none}
+.dot.on{background:var(--grn)}
+.cur{background:var(--bg);border:1px dashed var(--line);border-radius:10px;padding:10px;font-size:14px;white-space:pre-wrap;word-break:break-word}
+.empty{color:var(--soft);font-size:14px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.top h2{margin:0;font-size:22px}
+</style></head>
+<body>
+<div class="wrap" id="game">
+  <h1 id="ttl">Memory Flip</h1>
+  <div class="st"><span id="mv">Moves 0</span><span id="bs">Best -</span></div>
+  <div id="grid"></div>
+  <button class="b" id="again">New game</button>
+</div>
+
+<div class="ov" id="lock" hidden>
+  <div class="sheet" role="dialog" aria-label="Sign in">
+    <h2>Sign in</h2>
+    <input id="srv" placeholder="Server address (https://...)" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Server address">
+    <input id="pw" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password">
+    <p class="err" id="lerr" role="alert"></p>
+    <div class="row"><button class="b grow" id="go">Unlock</button><button class="b g" id="cl">Close</button></div>
+  </div>
+</div>
+
+<div class="wrap" id="panel" hidden>
+  <div class="top"><h2>Control room</h2><button class="b g s" id="out">Lock</button></div>
+  <p class="err" id="perr" role="alert"></p>
+
+  <div class="sec">
+    <h3>Announcement</h3>
+    <textarea id="atx" maxlength="500" placeholder="Type a message every player will see..."></textarea>
+    <div class="row"><button class="b grow" id="asend">Send to everyone</button><button class="b g" id="aclr">Clear</button></div>
+    <div class="sub">Live now:</div>
+    <div class="cur" id="acur">None</div>
+  </div>
+
+  <div class="sec">
+    <h3>Players</h3>
+    <div id="plist"><div class="empty">Loading...</div></div>
+  </div>
+
+  <div class="sec">
+    <h3>Banned</h3>
+    <div class="row"><input id="bn" maxlength="20" placeholder="Ban by name" class="grow"><button class="b r s" id="bgo">Ban</button></div>
+    <div id="blist"></div>
+  </div>
+</div>
+
+<script>
+/* ---------- the decoy game ---------- */
+var EM=['\uD83C\uDF4E','\uD83D\uDE80','\uD83D\uDC19','\uD83C\uDFB2','\uD83C\uDF35','\uD83C\uDFA7','\uD83E\uDD8A','\uD83C\uDF55'];
+var $=function(s){return document.querySelector(s)};
+var grid=$('#grid'),cards,open,done,moves,busy,best=0;
+try{best=parseInt(localStorage.getItem('mf-best'),10)||0}catch(e){}
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+function info(){$('#mv').textContent='Moves '+moves;$('#bs').textContent='Best '+(best||'-')}
+function newGame(){
+  cards=shuffle(EM.concat(EM));open=[];done=0;moves=0;busy=false;grid.textContent='';
+  cards.forEach(function(e,i){
+    var b=document.createElement('button');b.className='c dn';b.setAttribute('aria-label','Card '+(i+1));
+    b.onclick=function(){flip(i,b)};grid.appendChild(b);
+  });
+  info();
+}
+function flip(i,b){
+  if(busy||b.className.indexOf('dn')<0)return;
+  b.className='c up';b.textContent=cards[i];open.push([i,b]);
+  if(open.length<2)return;
+  moves++;info();
+  var x=open[0],y=open[1];open=[];
+  if(cards[x[0]]===cards[y[0]]){
+    x[1].className=y[1].className='c ok';done+=2;
+    if(done===16){if(!best||moves<best){best=moves;try{localStorage.setItem('mf-best',String(best))}catch(e){}}info()}
+  }else{
+    busy=true;
+    setTimeout(function(){x[1].className=y[1].className='c dn';x[1].textContent=y[1].textContent='';busy=false},700);
+  }
+}
+$('#again').onclick=newGame;
+newGame();
+
+/* ---------- hidden door: tap the title 7 times within 5 seconds ---------- */
+var taps=[];
+$('#ttl').addEventListener('click',function(){
+  var n=Date.now();taps.push(n);taps=taps.filter(function(t){return n-t<5000});
+  if(taps.length>=7){taps=[];openLock()}
+});
+
+/* ---------- control room ---------- */
+var SERVER='';  /* optional: put your server address here, e.g. 'https://my-arcade.onrender.com' */
+var KEY='',base='',timer=0;
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})}
+function norm(u){u=String(u||'').trim().replace(/\/+$/,'');if(u&&!/^https?:\/\//i.test(u))u='https://'+u;return u}
+function defBase(){
+  var s='';try{s=localStorage.getItem('mf-srv')||''}catch(e){}
+  return s||SERVER||(location.protocol==='file:'?'':location.origin);
+}
+function openLock(){
+  $('#srv').value=defBase();$('#pw').value='';$('#lerr').textContent='';$('#lock').hidden=false;
+  try{$((defBase()?'#pw':'#srv')).focus()}catch(e){}
+}
+$('#cl').onclick=function(){$('#lock').hidden=true};
+$('#pw').onkeydown=function(e){if(e.key==='Enter')$('#go').click()};
+function api(p,data){
+  return fetch(base+p,{method:data?'POST':'GET',headers:{'x-admin-key':KEY,'content-type':'application/json'},body:data?JSON.stringify(data):undefined})
+  .then(function(r){
+    if(r.status===401){lockUp();throw new Error('Wrong password')}
+    if(r.status===429)throw new Error('Too many attempts. Wait a few minutes.');
+    if(!r.ok)return r.json().then(function(j){throw new Error(j.error||'Error')},function(){throw new Error('Error '+r.status)});
+    return r.json();
+  });
+}
+$('#go').onclick=function(){
+  var b=norm($('#srv').value),k=$('#pw').value;
+  if(!b){$('#lerr').textContent='Enter the server address.';return}
+  if(!k){$('#lerr').textContent='Enter the password.';return}
+  base=b;KEY=k;$('#lerr').textContent='Checking...';
+  api('/api/admin/state').then(function(s){
+    try{localStorage.setItem('mf-srv',base);sessionStorage.setItem('mf-k',KEY)}catch(e){}
+    $('#lock').hidden=true;$('#game').hidden=true;$('#panel').hidden=false;$('#perr').textContent='';
+    draw(s);clearInterval(timer);timer=setInterval(refresh,4000);
+  }).catch(function(e){KEY='';$('#lerr').textContent=(e&&e.message==='Failed to fetch')?'Cannot reach the server.':(e&&e.message)||'Failed'});
+};
+function lockUp(){
+  clearInterval(timer);KEY='';try{sessionStorage.removeItem('mf-k')}catch(e){}
+  $('#panel').hidden=true;$('#game').hidden=false;
+}
+$('#out').onclick=lockUp;
+function refresh(){api('/api/admin/state').then(function(s){$('#perr').textContent='';draw(s)}).catch(function(e){$('#perr').textContent=e.message==='Failed to fetch'?'Connection lost, retrying...':e.message})}
+function act(p,data){return api(p,data).then(function(s){$('#perr').textContent='';draw(s)}).catch(function(e){$('#perr').textContent=e.message})}
+function ago(ms){var s=Math.round(ms/1000);if(s<60)return s+'s ago';if(s<3600)return Math.round(s/60)+'m ago';if(s<86400)return Math.round(s/3600)+'h ago';return Math.round(s/86400)+'d ago'}
+var lastDraw={};
+function draw(s){
+  var a=s.announcement;
+  $('#acur').textContent=a?a.text:'None';
+  var h='';
+  if(!s.players.length)h='<div class="empty">No players yet.</div>';
+  s.players.forEach(function(p){
+    h+='<div class="item"><span class="dot'+(p.online?' on':'')+'"></span><div class="grow"><div class="nm">'+(p.name?esc(p.name):'(no name yet)')+(p.banned?' \u00B7 banned':'')+'</div><div class="sub">'+(p.online?'online now':'seen '+ago(s.now-p.seen))+' \u00B7 id '+esc(p.id.slice(0,6))+'</div></div>'
+      +(p.online&&!p.banned?'<button class="b g s" data-k="'+esc(p.id)+'">Kick</button>':'')
+      +(p.banned?'':'<button class="b r s" data-b="'+esc(p.id)+'">Ban</button>')+'</div>';
+  });
+  $('#plist').innerHTML=h;
+  h='';
+  if(!s.bans.length)h='<div class="empty">Nobody is banned.</div>';
+  s.bans.forEach(function(b){
+    h+='<div class="item"><div class="grow"><div class="nm">'+(b.name?esc(b.name):'(device only)')+'</div><div class="sub">'+(b.id?'id '+esc(b.id.slice(0,6))+' \u00B7 ':'name only \u00B7 ')+ago(s.now-b.ts)+'</div></div><button class="b s" data-u="'+esc(b.key)+'">Unban</button></div>';
+  });
+  $('#blist').innerHTML=h;
+  lastDraw=s;
+}
+$('#panel').addEventListener('click',function(e){
+  var t=e.target;if(!t.getAttribute)return;
+  var k=t.getAttribute('data-k'),b=t.getAttribute('data-b'),u=t.getAttribute('data-u');
+  if(k)act('/api/admin/kick',{id:k});
+  else if(b){if(confirm('Ban this player?'))act('/api/admin/ban',{id:b})}
+  else if(u)act('/api/admin/unban',{key:u});
+});
+$('#asend').onclick=function(){
+  var t=$('#atx').value.trim();if(!t){$('#perr').textContent='Type a message first.';return}
+  act('/api/admin/announce',{text:t}).then(function(){$('#atx').value=''});
+};
+$('#aclr').onclick=function(){act('/api/admin/announce/clear',{})};
+$('#bgo').onclick=function(){
+  var n=$('#bn').value.trim();if(!n)return;
+  act('/api/admin/ban',{name:n}).then(function(){$('#bn').value=''});
+};
+</script>
+</body></html>

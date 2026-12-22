@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gull Tap</title>
+<style>
+body{margin:0;background:#bfe6f2;color:#123;font:16px system-ui,sans-serif;text-align:center}
+h1{margin:16px;user-select:none}
+#sea{position:relative;height:65vh;margin:12px;background:#2b7a99;border-radius:20px;overflow:hidden}
+#gull{position:absolute;font-size:48px;background:none;border:0;left:40%;top:40%}
+button,input{font:inherit;padding:8px 12px;margin:3px}
+#admin{padding:12px;background:#fff}
+li{list-style:none;margin:6px}ul{padding:0}
+</style></head><body>
+<h1 id="title">Gull Tap</h1>
+<div id="game"><p>Score <b id="score">0</b>. Time <b id="time">30</b></p><button id="go">Start</button>
+<div id="sea"><button id="gull" aria-label="Gull">🐦</button></div></div>
+<div id="admin" hidden>
+<input id="text" maxlength="200" placeholder="Announcement"><br><button id="send">Send</button><button id="clear">Clear</button>
+<p id="msg"></p><h3>Online</h3><ul id="online"></ul><h3>Banned</h3><ul id="banned"></ul><button id="exit">Close</button></div>
+<script>
+var $=function(i){return document.getElementById(i)},score=0,left=0,timer;
+function hop(){$('gull').style.left=Math.random()*75+'%';$('gull').style.top=Math.random()*80+'%'}
+$('go').onclick=function(){clearInterval(timer);score=0;left=30;$('score').textContent=0;$('time').textContent=30;hop();timer=setInterval(function(){$('time').textContent=--left;if(left<=0)clearInterval(timer);else hop()},1000)};
+$('gull').onclick=function(){if(left>0){$('score').textContent=++score;hop()}};
+var key='',taps=0,poll;
+$('title').onclick=function(){if(++taps<5)return;taps=0;key=prompt('Code')||'';if(key)call('list',{},true)};
+function call(act,more,open){
+  return fetch('/api/admin',{method:'POST',body:JSON.stringify(Object.assign({key:key,act:act},more))}).then(function(r){return r.json()}).then(function(r){
+    if(r.error){alert(r.error);close_();return}
+    if(open){$('admin').hidden=false;$('game').hidden=true;clearInterval(poll);poll=setInterval(function(){call('list')},5000)}
+    fill('online',r.online,[['Kick','kick'],['Ban','ban']]);fill('banned',r.banned,[['Unban','unban']]);
+    $('msg').textContent=r.note?'Live now: '+r.note.text:'No announcement showing';
+  }).catch(function(){$('msg').textContent='Cannot reach the server'});
+}
+function fill(box,list,btns){
+  $(box).textContent=list.length?'':'Nobody';
+  list.forEach(function(p){var li=document.createElement('li');li.textContent=p.name+' ('+p.id.slice(-4)+') ';
+    btns.forEach(function(b){var x=document.createElement('button');x.textContent=b[0];x.onclick=function(){call(b[1],{id:p.id})};li.appendChild(x)});$(box).appendChild(li)});
+}
+function close_(){clearInterval(poll);key='';$('admin').hidden=true;$('game').hidden=false}
+$('send').onclick=function(){call('announce',{text:$('text').value})};
+$('clear').onclick=function(){$('text').value='';call('announce',{text:''})};
+$('exit').onclick=close_;
+</script></body></html>
